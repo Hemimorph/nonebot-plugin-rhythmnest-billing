@@ -2,7 +2,8 @@
     "openapi": "3.1.1",
     "info": {
         "title": "RhythmNest Billing API",
-        "version": "1.0.0"
+        "version": "1.0.0",
+        "description": "All monetary values are integers in the smallest currency unit: multiply the major-unit amount by 100 before sending it. For example, 1.00 is represented as 100. Responses use the same convention."
     },
     "paths": {
         "/admin/rates": {
@@ -1081,10 +1082,12 @@
                         "type": "string"
                     },
                     "amountPerHalfHour": {
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "Charge for each started half hour. Integer in the smallest currency unit (major-unit amount multiplied by 100); for example, 1.00 is 100."
                     },
                     "maxAmount": {
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "Maximum charge for one occurrence of this rate period, or -1 for no cap. Non-negative values use the following convention: Integer in the smallest currency unit (major-unit amount multiplied by 100); for example, 1.00 is 100."
                     }
                 }
             },
@@ -1185,7 +1188,8 @@
                         "format": "int64"
                     },
                     "amount": {
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "Charge for this rate-period occurrence. Integer in the smallest currency unit (major-unit amount multiplied by 100); for example, 1.00 is 100."
                     }
                 }
             },
@@ -1221,10 +1225,12 @@
                         }
                     },
                     "totalAmount": {
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "Total checkout charge. Integer in the smallest currency unit (major-unit amount multiplied by 100); for example, 1.00 is 100."
                     },
                     "remainingBalance": {
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "Balance remaining after checkout. Integer in the smallest currency unit (major-unit amount multiplied by 100); for example, 1.00 is 100."
                     }
                 }
             },
@@ -1259,7 +1265,8 @@
                         }
                     },
                     "amount": {
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "Total calculated bill. Integer in the smallest currency unit (major-unit amount multiplied by 100); for example, 1.00 is 100."
                     }
                 }
             },
@@ -1275,7 +1282,8 @@
                         "type": "string"
                     },
                     "balance": {
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "Current balance. Integer in the smallest currency unit (major-unit amount multiplied by 100); for example, 1.00 is 100."
                     }
                 }
             },
@@ -1307,10 +1315,12 @@
                         ]
                     },
                     "delta": {
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "Signed balance change. Integer in the smallest currency unit (major-unit amount multiplied by 100); for example, 1.00 is 100."
                     },
                     "balanceAfter": {
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "Balance after the change. Integer in the smallest currency unit (major-unit amount multiplied by 100); for example, 1.00 is 100."
                     },
                     "reason": {
                         "type": "string"
@@ -1353,10 +1363,12 @@
                         "type": "string"
                     },
                     "amountPerHalfHour": {
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "Charge for each started half hour. Integer in the smallest currency unit (major-unit amount multiplied by 100); for example, 1.00 is 100."
                     },
                     "maxAmount": {
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "Maximum charge for one occurrence of this rate period, or -1 for no cap. Non-negative values use the following convention: Integer in the smallest currency unit (major-unit amount multiplied by 100); for example, 1.00 is 100."
                     }
                 }
             },
@@ -1390,7 +1402,8 @@
                         "type": "string"
                     },
                     "balance": {
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "Negative balance owed by the user. Integer in the smallest currency unit (major-unit amount multiplied by 100); for example, 1.00 is 100."
                     }
                 }
             },
@@ -1422,7 +1435,8 @@
                 ],
                 "properties": {
                     "delta": {
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "Signed balance adjustment. Integer in the smallest currency unit (major-unit amount multiplied by 100); for example, 1.00 is 100."
                     },
                     "reason": {
                         "type": "string"
@@ -1453,10 +1467,12 @@
                         "type": "string"
                     },
                     "delta": {
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "Signed balance adjustment. Integer in the smallest currency unit (major-unit amount multiplied by 100); for example, 1.00 is 100."
                     },
                     "balanceAfter": {
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "Balance after the adjustment. Integer in the smallest currency unit (major-unit amount multiplied by 100); for example, 1.00 is 100."
                     },
                     "reason": {
                         "type": "string"

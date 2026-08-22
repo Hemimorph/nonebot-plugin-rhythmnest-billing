@@ -28,6 +28,7 @@ from nonebot_plugin_alconna.extension import OutputType
 from .client import BillingApiError, BillingClient, BillingError
 from .config import Config
 from .event_time import EventTimestampError, event_timestamp_ms
+from .money import format_money, format_signed_money, parse_money
 from .models import (
     BalanceChangeResponse,
     BillResponse,
@@ -41,7 +42,9 @@ __plugin_meta__ = PluginMetadata(
     description="RhythmNest 进出店与账单管理",
     usage=(
         "/rates\n"
-        "/setrates <开始HHMM> <结束HHMM> <半小时金额> <封顶> [...]\n"
+        "/setrates <开始HHMM> <结束HHMM> "
+        "<半小时金额(最多两位小数)> "
+        "<封顶金额(最多两位小数)或-1> [...]\n"
         "/login [@用户]\n"
         "/logout [@用户]\n"
         "/count\n"
@@ -51,8 +54,8 @@ __plugin_meta__ = PluginMetadata(
         "/debts\n"
         "/addadmin @用户\n"
         "/deladmin @用户\n"
-        "/addbalance @用户 <整数金额> <理由>\n"
-        "/subbalance @用户 <整数金额> <理由>"
+        "/addbalance @用户 <金额(最多两位小数)> <理由>\n"
+        "/subbalance @用户 <金额(最多两位小数)> <理由>"
     ),
     config=Config,
 )
@@ -83,8 +86,8 @@ async def notify_negative_checkout(checkout: CheckoutResponse) -> None:
     text = (
         "用户离店后余额为负\n"
         f"用户 ID: {checkout.user_id}\n"
-        f"本次费用: {checkout.total_amount}\n"
-        f"结账后余额: {checkout.remaining_balance}"
+        f"本次费用: {format_money(checkout.total_amount)}\n"
+        f"结账后余额: {format_money(checkout.remaining_balance)}"
     )
     try:
         await bot.send_msg(
@@ -230,11 +233,15 @@ def parse_rate_periods(values: tuple[str, ...]) -> list[RatePeriodRequest]:
             RatePeriodRequest(
                 start=serialize_rate_time(start_minutes),
                 end=serialize_rate_time(end_minutes),
-                amount_per_half_hour=int(parts[index + 2]),
-                max_amount=int(parts[index + 3]),
+                amount_per_half_hour=parse_money(parts[index + 2]),
+                max_amount=parse_rate_max_amount(parts[index + 3]),
             )
         )
     return periods
+
+
+def parse_rate_max_amount(value: str) -> int:
+    return -1 if value == "-1" else parse_money(value)
 
 
 def rate_input_minutes(value: str) -> int:
@@ -280,6 +287,10 @@ def format_rate_time(value: str) -> str:
     return f"{hour:02d}:{minute:02d}"
 
 
+def format_rate_max_amount(value: int) -> str:
+    return "无封顶" if value == -1 else f"封顶 {format_money(value)}"
+
+
 def format_change(change: BalanceChangeResponse) -> str:
     changed_at = datetime.fromtimestamp(
         change.requested_at_ms / 1000,
@@ -290,8 +301,8 @@ def format_change(change: BalanceChangeResponse) -> str:
         "ADMIN_ADJUST": "管理员调整",
     }[change.type]
     result = (
-        f"{changed_at} | {change.delta:+d} | "
-        f"余额 {change.balance_after} | 原因: {reason}"
+        f"{changed_at} | {format_signed_money(change.delta)} | "
+        f"余额 {format_money(change.balance_after)} | 原因: {reason}"
     )
     note = change.reason.strip()
     if note:
@@ -342,14 +353,14 @@ def format_charge_details(
         lines.extend(
             f"{index}. {format_entered_at(charge.started_at_ms)} - "
             f"{format_entered_at(charge.ended_at_ms)} | "
-            f"费用: {charge.amount}"
+            f"费用: {format_money(charge.amount)}"
             for index, charge in enumerate(period_charges, 1)
         )
     else:
         lines.append("无")
-    lines.append(f"总费用: {total_amount}")
+    lines.append(f"总费用: {format_money(total_amount)}")
     if remaining_balance is not None:
-        lines.append(f"结账后余额: {remaining_balance}")
+        lines.append(f"结账后余额: {format_money(remaining_balance)}")
     return "\n".join(lines)
 
 
@@ -392,7 +403,8 @@ async def handle_rates() -> None:
     lines.extend(
         f"{format_rate_time(period.start)}-"
         f"{format_rate_time(period.end)} | 每半小时 "
-        f"{period.amount_per_half_hour} | 封顶 {period.max_amount}"
+        f"{format_money(period.amount_per_half_hour)} | "
+        f"{format_rate_max_amount(period.max_amount)}"
         for period in response.periods
     )
     await nest_rates.finish("\n".join(lines))
@@ -405,8 +417,8 @@ nest_setrates = on_alconna(
         meta=CommandMeta(
             description="替换费率",
             usage=(
-                "/setrates 0900 1800 5 50 "
-                "[1800 3300 8 80 ...]"
+                "/setrates 0900 1800 5.50 50.00 "
+                "[1800 3300 8.25 -1 ...]"
             ),
         ),
     ),
@@ -427,7 +439,8 @@ async def handle_setrates(
     except ValueError:
         await nest_setrates.finish(
             "格式: /setrates <开始HHMM> <结束HHMM> "
-            "<每半小时金额> <封顶金额> [...]"
+            "<每半小时金额(最多两位小数)> "
+            "<封顶金额(最多两位小数)或-1> [...]"
         )
         raise
     await call_api(
@@ -640,7 +653,7 @@ async def handle_balance(
         mention_users_message(
             message_target,
             "",
-            [(user_id, f" 当前余额为: {response.balance}")],
+            [(user_id, f" 当前余额为: {format_money(response.balance)}")],
         )
     )
 
@@ -725,7 +738,10 @@ async def handle_debts(
             message_target,
             f"欠款人数: {response.count}",
             [
-                (balance.user_id, f" | 余额: {balance.balance}")
+                (
+                    balance.user_id,
+                    f" | 余额: {format_money(balance.balance)}",
+                )
                 for balance in response.balances
             ],
         )
@@ -791,13 +807,13 @@ async def handle_deladmin(event: Event, target: At | str) -> None:
 nest_addbalance = on_alconna(
     Alconna(
         "addbalance",
-        Args["target", At | str]["amount", int]["reason", MultiVar(str)],
+        Args["target", At | str]["amount", str]["reason", MultiVar(str)],
         meta=CommandMeta(
             description="增加余额",
-            usage="/addbalance @用户 <整数金额> <理由>",
+            usage="/addbalance @用户 <金额(最多两位小数)> <理由>",
         ),
     ),
-    aliases={"增加余额"},
+    aliases={"增加余额", "add"},
     auto_send_output=True,
     extensions=ERROR_HELP_EXTENSIONS,
     skip_for_unmatch=False,
@@ -809,19 +825,24 @@ nest_addbalance = on_alconna(
 async def handle_addbalance(
     event: Event,
     target: At | str,
-    amount: int,
+    amount: str,
     reason: tuple[str, ...],
     message_target: MsgTarget,
 ) -> None:
-    if amount <= 0:
-        await nest_addbalance.finish("金额必须为正整数")
+    try:
+        amount_minor_units = parse_money(amount)
+    except ValueError:
+        await nest_addbalance.finish("金额必须为最多两位小数的正数")
+        raise
+    if amount_minor_units <= 0:
+        await nest_addbalance.finish("金额必须为最多两位小数的正数")
     user_id = await mentioned_user_id(nest_addbalance, target)
-    await call_api(
+    response = await call_api(
         nest_addbalance,
         billing_client.adjust_balance(
             user_id,
             event.get_user_id(),
-            amount,
+            amount_minor_units,
             " ".join(reason),
             await platform_timestamp_ms(nest_addbalance, event),
         ),
@@ -830,7 +851,13 @@ async def handle_addbalance(
         mention_users_message(
             message_target,
             "",
-            [(user_id, " 增加余额成功")],
+            [
+                (
+                    user_id,
+                    " 增加余额成功，当前余额: "
+                    f"{format_money(response.balance_after)}",
+                )
+            ],
         )
     )
 
@@ -838,13 +865,13 @@ async def handle_addbalance(
 nest_subbalance = on_alconna(
     Alconna(
         "subbalance",
-        Args["target", At | str]["amount", int]["reason", MultiVar(str)],
+        Args["target", At | str]["amount", str]["reason", MultiVar(str)],
         meta=CommandMeta(
             description="减少余额",
-            usage="/subbalance @用户 <整数金额> <理由>",
+            usage="/subbalance @用户 <金额(最多两位小数)> <理由>",
         ),
     ),
-    aliases={"减少余额"},
+    aliases={"减少余额", "sub"},
     auto_send_output=True,
     extensions=ERROR_HELP_EXTENSIONS,
     skip_for_unmatch=False,
@@ -856,19 +883,24 @@ nest_subbalance = on_alconna(
 async def handle_subbalance(
     event: Event,
     target: At | str,
-    amount: int,
+    amount: str,
     reason: tuple[str, ...],
     message_target: MsgTarget,
 ) -> None:
-    if amount <= 0:
-        await nest_subbalance.finish("金额必须为正整数")
+    try:
+        amount_minor_units = parse_money(amount)
+    except ValueError:
+        await nest_subbalance.finish("金额必须为最多两位小数的正数")
+        raise
+    if amount_minor_units <= 0:
+        await nest_subbalance.finish("金额必须为最多两位小数的正数")
     user_id = await mentioned_user_id(nest_subbalance, target)
-    await call_api(
+    response = await call_api(
         nest_subbalance,
         billing_client.adjust_balance(
             user_id,
             event.get_user_id(),
-            -amount,
+            -amount_minor_units,
             " ".join(reason),
             await platform_timestamp_ms(nest_subbalance, event),
         ),
@@ -877,6 +909,12 @@ async def handle_subbalance(
         mention_users_message(
             message_target,
             "",
-            [(user_id, " 减少余额成功")],
+            [
+                (
+                    user_id,
+                    " 减少余额成功，当前余额: "
+                    f"{format_money(response.balance_after)}",
+                )
+            ],
         )
     )
