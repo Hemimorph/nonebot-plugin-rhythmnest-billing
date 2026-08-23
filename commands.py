@@ -211,6 +211,12 @@ async def mentioned_user_id(
     matcher: type[AlconnaMatcher], target: At | str
 ) -> str:
     if isinstance(target, str):
+        if target.startswith("@"):
+            await matcher.finish(
+                "以 @ 开头的参数未被识别为有效的用户提及，"
+                "请检查是否 @ 用户失败"
+            )
+            raise
         return target
     if target.flag != "user":
         await matcher.finish("请指定用户")
