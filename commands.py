@@ -20,6 +20,7 @@ from nonebot_plugin_alconna import (
     MsgTarget,
     MultiVar,
     SupportScope,
+    Text,
     UniMessage,
     on_alconna,
 )
@@ -151,6 +152,14 @@ async def http_status_image(status_code: int) -> UniMessage | None:
     )
 
 
+def contains_markdown(message: str | UniMessage) -> bool:
+    return isinstance(message, UniMessage) and any(
+        isinstance(segment, Text)
+        and any("markdown" in styles for styles in segment.styles.values())
+        for segment in message
+    )
+
+
 async def call_api(
     matcher: type[AlconnaMatcher],
     operation: Awaitable[T],
@@ -177,6 +186,14 @@ async def call_api(
         image = await http_status_image(error.status_code)
         if image is None:
             await matcher.finish(message)
+            raise
+        # QQ sends Markdown and media as mutually exclusive message types. 402
+        # responses from /login use Markdown to mention the affected user, so a
+        # combined message silently drops the HTTP status image.
+        if contains_markdown(message):
+            await matcher.send(message)
+            await matcher.finish(image)
+            raise
         result = (
             UniMessage.text(message)
             if isinstance(message, str)
