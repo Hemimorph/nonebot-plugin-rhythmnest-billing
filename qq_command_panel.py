@@ -4,12 +4,14 @@ import asyncio
 import json
 from typing import Any, Literal, TypeAlias
 
-from arclet.alconna import Alconna, command_manager
+from arclet.alconna import Alconna
 from nonebot import get_driver, logger
 from nonebot.adapters import Bot as BaseBot
 from nonebot.adapters.qq import Bot as QQBot
 from nonebot.drivers import Request, Response
-from nonebot_plugin_alconna import referent
+from nonebot_plugin_alconna import AlconnaMatcher
+
+from . import commands as billing_commands
 
 PanelScope: TypeAlias = Literal["c2c", "group"]
 
@@ -39,14 +41,24 @@ def _command_name(command: Alconna) -> str:
     return f"{prefix}{command.command}"
 
 
+def _billing_matchers() -> set[type[AlconnaMatcher]]:
+    """Discover matcher classes assigned in the billing command module."""
+    matchers: set[type[AlconnaMatcher]] = set()
+    for value in vars(billing_commands).values():
+        if (
+            isinstance(value, type)
+            and value is not AlconnaMatcher
+            and issubclass(value, AlconnaMatcher)
+        ):
+            matchers.add(value)
+    return matchers
+
+
 def build_command_panel_items() -> list[dict[str, Any]]:
     """Build panel items from this plugin's registered Alconna commands."""
     items: list[dict[str, Any]] = []
-    for command in command_manager.get_commands():
-        matcher = referent(command)
-        if matcher is None or matcher.plugin_id != __package__:
-            continue
-
+    for matcher in _billing_matchers():
+        command = matcher.command()
         name = _command_name(command)
         description = command.meta.description
         if _qq_text_length(name) > 14:
