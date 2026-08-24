@@ -7,7 +7,6 @@ import httpx
 from nonebot import get_bots, get_driver, get_plugin_config, logger
 from nonebot.adapters import Event
 from nonebot.adapters.feishu import Bot as FeishuBot
-from nonebot.permission import SUPERUSER
 from nonebot.plugin import PluginMetadata
 from nonebot_plugin_alconna import (
     Alconna,
@@ -449,7 +448,6 @@ nest_setrates = on_alconna(
     auto_send_output=True,
     extensions=ERROR_HELP_EXTENSIONS,
     skip_for_unmatch=False,
-    permission=SUPERUSER,
 )
 
 
@@ -739,7 +737,6 @@ nest_debts = on_alconna(
     auto_send_output=True,
     extensions=ERROR_HELP_EXTENSIONS,
     skip_for_unmatch=False,
-    permission=SUPERUSER,
 )
 
 
@@ -781,7 +778,6 @@ nest_addadmin = on_alconna(
     auto_send_output=True,
     extensions=ERROR_HELP_EXTENSIONS,
     skip_for_unmatch=False,
-    permission=SUPERUSER,
 )
 
 
@@ -809,7 +805,6 @@ nest_deladmin = on_alconna(
     auto_send_output=True,
     extensions=ERROR_HELP_EXTENSIONS,
     skip_for_unmatch=False,
-    permission=SUPERUSER,
 )
 
 
@@ -840,7 +835,6 @@ nest_addbalance = on_alconna(
     auto_send_output=True,
     extensions=ERROR_HELP_EXTENSIONS,
     skip_for_unmatch=False,
-    permission=SUPERUSER,
 )
 
 
@@ -898,7 +892,6 @@ nest_subbalance = on_alconna(
     auto_send_output=True,
     extensions=ERROR_HELP_EXTENSIONS,
     skip_for_unmatch=False,
-    permission=SUPERUSER,
 )
 
 
