@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import httpx
+from nonebot import logger
 
 
 @dataclass(frozen=True)
@@ -46,11 +47,19 @@ class CountStreamClient:
 
         cached_result = self._get_cached_result()
         if cached_result is not None:
+            logger.info(
+                "Model count memory cache hit "
+                f"({cached_result.cache_age_minutes} minute(s) old)"
+            )
             return cached_result
 
         async with self._fetch_lock:
             cached_result = self._get_cached_result()
             if cached_result is not None:
+                logger.info(
+                    "Model count memory cache hit after waiting for fetch "
+                    f"({cached_result.cache_age_minutes} minute(s) old)"
+                )
                 return cached_result
             return await self._fetch_and_cache()
 
@@ -74,11 +83,20 @@ class CountStreamClient:
             headers={"Accept": "text/plain"},
         ) as response:
             response.raise_for_status()
+            logger.info(
+                "Model count stream opened "
+                f"(HTTP {response.status_code}); waiting for final body"
+            )
             chunks = [chunk async for chunk in response.aiter_text()]
 
         output = "".join(chunks).strip()
         if not output:
+            logger.warning(
+                "Model count stream closed with an empty body; "
+                "no second message will be sent"
+            )
             return None
+        logger.info(f"Model count stream body completed ({len(output)} characters)")
         self._cached_output = output
         self._cached_at = self._clock()
         return CountStreamResult(output=output)

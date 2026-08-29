@@ -24,6 +24,7 @@ from nonebot_plugin_alconna import (
     on_alconna,
 )
 from nonebot_plugin_alconna.extension import OutputType
+from nonebot_plugin_alconna.uniseg import Receipt
 
 from .client import BillingApiError, BillingClient, BillingError
 from .config import Config
@@ -85,6 +86,37 @@ async def fetch_model_count_output() -> CountStreamResult | None:
     except httpx.HTTPError as error:
         logger.warning(f"Failed to fetch model count output: {error}")
         return None
+
+
+async def send_model_count_message(receipt: Receipt, message: str) -> None:
+    try:
+        reply = receipt.get_reply(-1)
+    except Exception:
+        logger.exception(
+            "Failed to obtain a reply reference from the billing count receipt"
+        )
+        reply = None
+
+    if reply is None:
+        logger.warning(
+            "The adapter did not provide a reply reference for the billing "
+            "count; sending the model count as a standalone second message"
+        )
+        await receipt.send(message)
+        logger.info("Standalone model count message sent")
+        return
+
+    try:
+        await receipt.send(message, reply_to=reply)
+    except Exception:
+        logger.exception(
+            "Failed to send the model count as a reply; retrying as a "
+            "standalone second message"
+        )
+        await receipt.send(message)
+        logger.info("Standalone model count fallback message sent")
+    else:
+        logger.info("Model count reply message sent")
 
 
 async def notify_negative_checkout(checkout: CheckoutResponse) -> None:
@@ -614,11 +646,24 @@ async def handle_count(message_target: MsgTarget) -> None:
     else:
         first_message = UniMessage.text(count_message)
     receipt = await first_message.send()
+    logger.info(
+        "Billing count message sent; waiting for model count output "
+        f"(receipt IDs: {len(receipt.msg_ids)})"
+    )
 
     model_result = await fetch_model_count_output()
     model_message = format_model_count_output(model_result)
     if model_message is not None:
-        await receipt.reply(model_message)
+        logger.info(
+            f"Model count output ready ({len(model_result.output)} characters); "
+            "sending second message"
+        )
+        await send_model_count_message(receipt, model_message)
+    elif config.count_stream_endpoint:
+        logger.warning(
+            "No usable model count output was returned; "
+            "second message skipped"
+        )
     await nest_count.finish()
 
 
