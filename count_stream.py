@@ -84,21 +84,20 @@ class CountStreamClient:
         return CountStreamResult(output=output)
 
 
-def append_model_count_output(
-    message: str,
+def format_model_count_output(
     result: CountStreamResult | None,
-) -> str:
+) -> str | None:
     if result is None:
-        return message
+        return None
     if result.cache_age_minutes is None:
         heading = "大模型输出："
     else:
         heading = f"大模型输出（缓存于{result.cache_age_minutes}分钟前）："
-    return f"{message}\n\n{heading}\n\n{result.output}"
+    return f"{heading}\n\n{result.output}"
 
 
 __all__ = (
     "CountStreamClient",
     "CountStreamResult",
-    "append_model_count_output",
+    "format_model_count_output",
 )

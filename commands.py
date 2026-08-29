@@ -30,7 +30,7 @@ from .config import Config
 from .count_stream import (
     CountStreamClient,
     CountStreamResult,
-    append_model_count_output,
+    format_model_count_output,
 )
 from .event_time import EventTimestampError, event_timestamp_ms
 from .money import format_money, format_signed_money, parse_money
@@ -608,14 +608,18 @@ async def handle_count(message_target: MsgTarget) -> None:
             for guest in response.guests
         )
 
+    count_message = "\n".join(lines)
+    if is_qq and response.guests:
+        first_message = UniMessage.style(count_message, "markdown")
+    else:
+        first_message = UniMessage.text(count_message)
+    receipt = await first_message.send()
+
     model_result = await fetch_model_count_output()
-    message = append_model_count_output(
-        "\n".join(lines),
-        model_result,
-    )
-    if is_qq and (response.guests or model_result is not None):
-        await nest_count.finish(UniMessage.style(message, "markdown"))
-    await nest_count.finish(message)
+    model_message = format_model_count_output(model_result)
+    if model_message is not None:
+        await receipt.reply(model_message)
+    await nest_count.finish()
 
 
 nest_bill = on_alconna(
