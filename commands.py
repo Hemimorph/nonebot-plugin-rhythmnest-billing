@@ -27,6 +27,11 @@ from nonebot_plugin_alconna.extension import OutputType
 
 from .client import BillingApiError, BillingClient, BillingError
 from .config import Config
+from .count_stream import (
+    CountStreamClient,
+    CountStreamResult,
+    append_model_count_output,
+)
 from .event_time import EventTimestampError, event_timestamp_ms
 from .money import format_money, format_signed_money, parse_money
 from .models import (
@@ -62,11 +67,24 @@ __plugin_meta__ = PluginMetadata(
 
 config = get_plugin_config(Config).rhythmnest
 billing_client = BillingClient(config.api_url, config.api_token)
+count_stream_client = CountStreamClient(
+    config.count_stream_endpoint,
+    config.count_stream_cache_ttl_minutes,
+)
 
 
 @get_driver().on_shutdown
 async def close_billing_client() -> None:
     await billing_client.aclose()
+    await count_stream_client.aclose()
+
+
+async def fetch_model_count_output() -> CountStreamResult | None:
+    try:
+        return await count_stream_client.fetch()
+    except httpx.HTTPError as error:
+        logger.warning(f"Failed to fetch model count output: {error}")
+        return None
 
 
 async def notify_negative_checkout(checkout: CheckoutResponse) -> None:
@@ -575,25 +593,29 @@ nest_count = on_alconna(
 @nest_count.handle()
 async def handle_count(message_target: MsgTarget) -> None:
     response = await call_api(nest_count, billing_client.count_active_guests())
-    if not response.guests:
-        await nest_count.finish(f"当前店内人数为: {response.count}")
-    if message_target.extra.get("scope") == SupportScope.qq_api:
-        lines = [f"当前店内人数为: {response.count}"]
+    is_qq = message_target.extra.get("scope") == SupportScope.qq_api
+    lines = [f"当前店内人数为: {response.count}"]
+    if response.guests and is_qq:
         lines.extend(
             f"<@{guest.user_id}> | "
             f"进店时间: {format_entered_at(guest.entered_at_ms)}"
             for guest in response.guests
         )
-        await nest_count.finish(
-            UniMessage.style("\n".join(lines), "markdown")
+    elif response.guests:
+        lines.extend(
+            f"OpenID: {guest.user_id} | "
+            f"进店时间: {format_entered_at(guest.entered_at_ms)}"
+            for guest in response.guests
         )
-    lines = [f"当前店内人数为: {response.count}"]
-    lines.extend(
-        f"OpenID: {guest.user_id} | "
-        f"进店时间: {format_entered_at(guest.entered_at_ms)}"
-        for guest in response.guests
+
+    model_result = await fetch_model_count_output()
+    message = append_model_count_output(
+        "\n".join(lines),
+        model_result,
     )
-    await nest_count.finish("\n".join(lines))
+    if is_qq and (response.guests or model_result is not None):
+        await nest_count.finish(UniMessage.style(message, "markdown"))
+    await nest_count.finish(message)
 
 
 nest_bill = on_alconna(
