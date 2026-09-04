@@ -42,6 +42,7 @@ from .models import (
     PeriodChargeResponse,
     RatePeriodRequest,
 )
+from .unlock import UnlockClient, UnlockError
 
 __plugin_meta__ = PluginMetadata(
     name="nonebot-plugin-rhythmnest-billing",
@@ -56,6 +57,7 @@ __plugin_meta__ = PluginMetadata(
         "/count\n"
         "/bill [@用户]\n"
         "/balance [@用户]\n"
+        "/unlock\n"
         "/lastchange [@用户] [条数]\n"
         "/debts\n"
         "/addadmin @用户\n"
@@ -72,12 +74,14 @@ count_stream_client = CountStreamClient(
     config.count_stream_endpoint,
     config.count_stream_cache_ttl_minutes,
 )
+unlock_client = UnlockClient(config.unlock_endpoint)
 
 
 @get_driver().on_shutdown
 async def close_billing_client() -> None:
     await billing_client.aclose()
     await count_stream_client.aclose()
+    await unlock_client.aclose()
 
 
 async def fetch_model_count_output() -> CountStreamResult | None:
@@ -748,6 +752,55 @@ async def handle_balance(
             [(user_id, f" 当前余额为: {format_money(response.balance)}")],
         )
     )
+
+
+nest_unlock = on_alconna(
+    Alconna(
+        "unlock",
+        meta=CommandMeta(description="余额达标后获取开门密码"),
+    ),
+    aliases={"开门"},
+    auto_send_output=True,
+    extensions=ERROR_HELP_EXTENSIONS,
+    skip_for_unmatch=False,
+)
+
+
+@nest_unlock.handle()
+async def handle_unlock(event: Event) -> None:
+    threshold = config.unlock_balance_threshold
+    if threshold is None or not config.unlock_endpoint:
+        logger.warning(
+            "Unlock command is unavailable because its configuration "
+            "is incomplete"
+        )
+        await nest_unlock.finish("开门功能尚未配置")
+        return
+
+    user_id = event.get_user_id()
+    response = await call_api(
+        nest_unlock,
+        billing_client.get_balance(
+            user_id,
+            user_id,
+            await platform_timestamp_ms(nest_unlock, event),
+        ),
+    )
+    threshold_minor_units = int(threshold * 100)
+    if response.balance < threshold_minor_units:
+        await nest_unlock.finish(
+            "余额达到 "
+            f"{format_money(threshold_minor_units)} 时才可以使用此功能"
+        )
+        return
+
+    try:
+        key = await unlock_client.fetch_key()
+    except UnlockError as error:
+        logger.warning(f"Failed to fetch unlock key: {error}")
+        await nest_unlock.finish("获取开门密码失败，请稍后重试")
+        return
+    await nest_unlock.finish(f"开门密码：{key}")
 
 
 nest_last = on_alconna(
