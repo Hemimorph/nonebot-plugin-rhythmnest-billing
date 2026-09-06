@@ -214,6 +214,10 @@ class BillingClient:
         )
         return self._response_model(response, GuestCountResponse)
 
+    async def is_guest_active(self, user_id: str) -> bool:
+        response = await self.count_active_guests()
+        return any(guest.user_id == user_id for guest in response.guests)
+
     async def get_guest_profile(
         self,
         user_id: str,
