@@ -108,10 +108,10 @@ def format_model_count_output(
     if result is None:
         return None
     if result.cache_age_minutes is None:
-        heading = "大模型输出："
+        return result.output
     else:
-        heading = f"大模型输出（缓存于{result.cache_age_minutes}分钟前）："
-    return f"{heading}\n\n{result.output}"
+        heading = f"（缓存于{result.cache_age_minutes}分钟前）："
+        return f"{heading}\n\n{result.output}"
 
 
 __all__ = (
