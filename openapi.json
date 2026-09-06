@@ -1148,6 +1148,60 @@
                         "api-token": []
                     }
                 ]
+            },
+            "get": {
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Get administrator status",
+                "parameters": [
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "description": "Target user ID",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Whether the user is an administrator",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdministratorStatusResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-token": []
+                    }
+                ]
             }
         },
         "/admin/{userId}/balance": {
@@ -1640,6 +1694,22 @@
                         "items": {
                             "$ref": "#/components/schemas/DebtResponse"
                         }
+                    }
+                }
+            },
+            "AdministratorStatusResponse": {
+                "type": "object",
+                "title": "AdministratorStatusResponse",
+                "required": [
+                    "userId",
+                    "isAdministrator"
+                ],
+                "properties": {
+                    "userId": {
+                        "type": "string"
+                    },
+                    "isAdministrator": {
+                        "type": "boolean"
                     }
                 }
             },

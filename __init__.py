@@ -17,4 +17,18 @@ async def is_guest_active(user_id: str) -> bool:
     return await _billing_client.is_guest_active(user_id)
 
 
-__all__ = ["BillingError", "__plugin_meta__", "is_guest_active"]
+async def is_administrator(user_id: str) -> bool:
+    """Return whether the given user is a billing administrator.
+
+    Billing API failures are intentionally propagated so callers can
+    distinguish an unavailable status from a non-administrator.
+    """
+    return await _billing_client.is_administrator(user_id)
+
+
+__all__ = [
+    "BillingError",
+    "__plugin_meta__",
+    "is_administrator",
+    "is_guest_active",
+]

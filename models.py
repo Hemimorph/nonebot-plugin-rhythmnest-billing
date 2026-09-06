@@ -127,6 +127,11 @@ class DebtsResponse(ApiModel):
     balances: list[DebtResponse]
 
 
+class AdministratorStatusResponse(ApiModel):
+    user_id: str
+    is_administrator: bool
+
+
 class BalanceAdjustmentRequest(ApiModel):
     delta: int
     reason: str
@@ -143,6 +148,7 @@ class BalanceAdjustmentResponse(ApiModel):
 
 __all__ = (
     "ActiveGuestResponse",
+    "AdministratorStatusResponse",
     "ApiError",
     "BalanceAdjustmentRequest",
     "BalanceAdjustmentResponse",

@@ -6,6 +6,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from .models import (
+    AdministratorStatusResponse,
     ApiError,
     BalanceAdjustmentRequest,
     BalanceAdjustmentResponse,
@@ -377,6 +378,25 @@ class BillingClient:
             request_timestamp=request_timestamp,
         )
         return self._response_model(response, DebtsResponse)
+
+    async def is_administrator(
+        self,
+        user_id: str,
+    ) -> bool:
+        """Return the user's administrator status from the billing API."""
+        encoded_user_id = quote(user_id, safe="")
+        response = await self._request(
+            "GET",
+            f"admin/{encoded_user_id}",
+            200,
+            authenticated=True,
+        )
+        status = self._response_model(response, AdministratorStatusResponse)
+        if status.user_id != user_id:
+            raise BillingResponseError(
+                "Billing API returned administrator status for an unexpected user"
+            )
+        return status.is_administrator
 
     async def add_administrator(
         self,
