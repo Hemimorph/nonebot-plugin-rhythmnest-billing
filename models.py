@@ -51,6 +51,14 @@ class GuestCountResponse(ApiModel):
     guests: list[ActiveGuestResponse]
 
 
+class GuestProfileResponse(ApiModel):
+    contact: str
+
+
+class GuestProfileUpdateRequest(ApiModel):
+    contact: str | None = None
+
+
 class OperationRequest(ApiModel):
     note: str | None = None
 
@@ -146,6 +154,8 @@ __all__ = (
     "DebtResponse",
     "DebtsResponse",
     "GuestCountResponse",
+    "GuestProfileResponse",
+    "GuestProfileUpdateRequest",
     "OperationRequest",
     "PeriodChargeResponse",
     "RatePeriodRequest",

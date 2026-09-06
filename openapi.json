@@ -157,6 +157,198 @@
                 ]
             }
         },
+        "/guest/{userId}/profile": {
+            "put": {
+                "tags": [
+                    "guest"
+                ],
+                "summary": "Update guest profile",
+                "parameters": [
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "description": "Target user ID",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-Operator-Id",
+                        "in": "header",
+                        "description": "ID of the user performing the operation",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-Request-Timestamp",
+                        "in": "header",
+                        "description": "Client request instant as Unix epoch milliseconds (UTC); must be within 60 seconds of server time. Billing maps this instant into the configured local time zone.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GuestProfileUpdateRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "204": {
+                        "description": "Guest profile is stored"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-token": []
+                    }
+                ]
+            },
+            "get": {
+                "tags": [
+                    "guest"
+                ],
+                "summary": "Get guest profile",
+                "parameters": [
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "description": "Target user ID",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-Operator-Id",
+                        "in": "header",
+                        "description": "ID of the user performing the operation",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-Request-Timestamp",
+                        "in": "header",
+                        "description": "Client request instant as Unix epoch milliseconds (UTC); must be within 60 seconds of server time. Billing maps this instant into the configured local time zone.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Stored guest contact",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GuestProfileResponse"
+                                }
+                            }
+                        }
+                    },
+                    "204": {
+                        "description": "Guest has no stored contact"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-token": []
+                    }
+                ]
+            }
+        },
         "/guest/{userId}/login": {
             "put": {
                 "tags": [
@@ -1156,6 +1348,31 @@
                         "items": {
                             "$ref": "#/components/schemas/ActiveGuestResponse"
                         }
+                    }
+                }
+            },
+            "GuestProfileResponse": {
+                "type": "object",
+                "title": "GuestProfileResponse",
+                "required": [
+                    "contact"
+                ],
+                "properties": {
+                    "contact": {
+                        "type": "string"
+                    }
+                }
+            },
+            "GuestProfileUpdateRequest": {
+                "type": "object",
+                "title": "GuestProfileUpdateRequest",
+                "properties": {
+                    "contact": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Optional phone number, QQ number, or other contact text. A non-blank value replaces the stored contact, a blank value clears it, and null or omission preserves it."
                     }
                 }
             },

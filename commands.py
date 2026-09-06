@@ -21,6 +21,7 @@ from nonebot_plugin_alconna import (
     SupportScope,
     Text,
     UniMessage,
+    message_recall,
     on_alconna,
 )
 from nonebot_plugin_alconna.extension import OutputType
@@ -52,6 +53,7 @@ __plugin_meta__ = PluginMetadata(
         "/setrates <开始HHMM> <结束HHMM> "
         "<半小时金额(最多两位小数)> "
         "<封顶金额(最多两位小数)或-1> [...]\n"
+        "/reg [@用户] <联系方式>\n"
         "/login [@用户]\n"
         "/logout [@用户]\n"
         "/count\n"
@@ -294,6 +296,13 @@ async def platform_timestamp_ms(
         raise
 
 
+async def try_recall_registration_message() -> None:
+    try:
+        await message_recall()
+    except Exception:
+        logger.exception("Failed to recall a billing registration message")
+
+
 def parse_rate_periods(values: tuple[str, ...]) -> list[RatePeriodRequest]:
     normalized = " ".join(values)
     for separator in (";", "；", "|", ",", "，"):
@@ -529,6 +538,54 @@ async def handle_setrates(
     await nest_setrates.finish("费率替换成功")
 
 
+nest_reg = on_alconna(
+    Alconna(
+        "reg",
+        Args["target?", At]["contact", MultiVar(str)],
+        meta=CommandMeta(
+            description="登记顾客联系方式",
+            usage="/reg [@用户] <联系方式>",
+        ),
+    ),
+    aliases={"注册"},
+    auto_send_output=True,
+    extensions=ERROR_HELP_EXTENSIONS,
+    skip_for_unmatch=False,
+)
+
+
+@nest_reg.handle()
+async def handle_reg(
+    event: Event,
+    target: Match[At],
+    contact: tuple[str, ...],
+    message_target: MsgTarget,
+) -> None:
+    await try_recall_registration_message()
+    operator_id = event.get_user_id()
+    user_id = (
+        await mentioned_user_id(nest_reg, target.result)
+        if target.available
+        else operator_id
+    )
+    await call_api(
+        nest_reg,
+        billing_client.update_guest_profile(
+            user_id,
+            operator_id,
+            await platform_timestamp_ms(nest_reg, event),
+            " ".join(contact),
+        ),
+    )
+    await nest_reg.finish(
+        mention_users_message(
+            message_target,
+            "",
+            [(user_id, " 信息登记成功")],
+        )
+    )
+
+
 nest_login = on_alconna(
     Alconna(
         "login",
@@ -550,12 +607,13 @@ async def handle_login(
 ) -> None:
     operator_id = event.get_user_id()
     user_id = await resolve_user_id(nest_login, target, event)
+    request_timestamp = await platform_timestamp_ms(nest_login, event)
     await call_api(
         nest_login,
         billing_client.login_guest(
             user_id,
             operator_id,
-            await platform_timestamp_ms(nest_login, event),
+            request_timestamp,
         ),
         mention_users_message(
             message_target,
@@ -563,11 +621,30 @@ async def handle_login(
             [(user_id, " 余额为负，入店失败")],
         ),
     )
+    tip = ""
+    if user_id == operator_id:
+        try:
+            profile = await billing_client.get_guest_profile(
+                user_id,
+                operator_id,
+                request_timestamp,
+            )
+        except BillingError as error:
+            logger.warning(
+                "Failed to check the guest profile after login: "
+                f"{error}"
+            )
+        else:
+            if profile is None:
+                tip = (
+                    "\n\ntips: 通过 /reg 登记联系方式，"
+                    "有事通知更方便"
+                )
     await nest_login.finish(
         mention_users_message(
             message_target,
             "",
-            [(user_id, " 入店成功")],
+            [(user_id, f" 入店成功{tip}")],
         )
     )
 

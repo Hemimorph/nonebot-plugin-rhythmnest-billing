@@ -15,6 +15,8 @@ from .models import (
     CheckoutResponse,
     DebtsResponse,
     GuestCountResponse,
+    GuestProfileResponse,
+    GuestProfileUpdateRequest,
     OperationRequest,
     RatePeriodRequest,
     RatesResponse,
@@ -211,6 +213,48 @@ class BillingClient:
             authenticated=True,
         )
         return self._response_model(response, GuestCountResponse)
+
+    async def get_guest_profile(
+        self,
+        user_id: str,
+        operator_id: str,
+        request_timestamp: int,
+    ) -> GuestProfileResponse | None:
+        encoded_user_id = quote(user_id, safe="")
+        response = await self._request(
+            "GET",
+            f"guest/{encoded_user_id}/profile",
+            (200, 204),
+            authenticated=True,
+            operator_id=operator_id,
+            request_timestamp=request_timestamp,
+        )
+        if response.status_code == 204:
+            return None
+        return self._response_model(response, GuestProfileResponse)
+
+    async def update_guest_profile(
+        self,
+        user_id: str,
+        operator_id: str,
+        request_timestamp: int,
+        contact: str,
+    ) -> None:
+        request = GuestProfileUpdateRequest(contact=contact)
+        encoded_user_id = quote(user_id, safe="")
+        await self._request(
+            "PUT",
+            f"guest/{encoded_user_id}/profile",
+            204,
+            authenticated=True,
+            operator_id=operator_id,
+            request_timestamp=request_timestamp,
+            json=request.model_dump(
+                mode="json",
+                by_alias=True,
+                exclude_none=True,
+            ),
+        )
 
     async def login_guest(
         self,
