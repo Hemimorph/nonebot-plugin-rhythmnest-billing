@@ -45,14 +45,17 @@ from .models import (
 )
 from .unlock import UnlockClient, UnlockError
 
+SET_RATES_USAGE = (
+    "/setrates [<开始HHMM> <结束HHMM> <每半小时金额> <时段上限或-1> ...] "
+    "[<日上限或-1>]"
+)
+
 __plugin_meta__ = PluginMetadata(
     name="nonebot-plugin-rhythmnest-billing",
     description="RhythmNest 进出店与账单管理",
     usage=(
         "/rates\n"
-        "/setrates <开始HHMM> <结束HHMM> "
-        "<半小时金额(最多两位小数)> "
-        "<封顶金额(最多两位小数)或-1> [...]\n"
+        f"{SET_RATES_USAGE}\n"
         "/reg [@用户] <联系方式>\n"
         "/login [@用户]\n"
         "/logout [@用户]\n"
@@ -303,13 +306,16 @@ async def try_recall_registration_message() -> None:
         logger.exception("Failed to recall a billing registration message")
 
 
-def parse_rate_periods(values: tuple[str, ...]) -> list[RatePeriodRequest]:
+def parse_rate_update(
+    values: tuple[str, ...],
+) -> tuple[list[RatePeriodRequest] | None, int | None]:
     normalized = " ".join(values)
     for separator in (";", "；", "|", ",", "，"):
         normalized = normalized.replace(separator, " ")
     parts = normalized.split()
-    if not parts or len(parts) % 4:
-        raise ValueError("invalid rate periods")
+    if not parts or len(parts) % 4 not in (0, 1):
+        raise ValueError("invalid rate update")
+    daily_max_amount = parse_rate_max_amount(parts.pop()) if len(parts) % 4 else None
     periods = []
     for index in range(0, len(parts), 4):
         start_minutes = rate_input_minutes(parts[index])
@@ -322,7 +328,7 @@ def parse_rate_periods(values: tuple[str, ...]) -> list[RatePeriodRequest]:
                 max_amount=parse_rate_max_amount(parts[index + 3]),
             )
         )
-    return periods
+    return periods or None, daily_max_amount
 
 
 def parse_rate_max_amount(value: str) -> int:
@@ -432,18 +438,22 @@ def format_charge_details(
         f" {title}",
         f"进店时间: {format_entered_at(entered_at_ms)}",
         f"{ended_at_label}: {format_entered_at(ended_at_ms)}",
-        "计费区段:",
     ]
-    if period_charges:
-        lines.extend(
-            f"{index}. {format_entered_at(charge.started_at_ms)} - "
-            f"{format_entered_at(charge.ended_at_ms)} | "
-            f"费用: {format_money(charge.amount)}"
-            for index, charge in enumerate(period_charges, 1)
-        )
+    if len(period_charges) == 1 and period_charges[0].daily_cap_applied:
+        lines.append(f"24 小时封顶费用 {format_money(total_amount)}")
     else:
-        lines.append("无")
-    lines.append(f"总费用: {format_money(total_amount)}")
+        lines.append("计费区段:")
+        if period_charges:
+            lines.extend(
+                f"{index}. {format_entered_at(charge.started_at_ms)} - "
+                f"{format_entered_at(charge.ended_at_ms)} | "
+                f"{'24 小时封顶费用' if charge.daily_cap_applied else '费用'}: "
+                f"{format_money(charge.amount)}"
+                for index, charge in enumerate(period_charges, 1)
+            )
+        else:
+            lines.append("无")
+        lines.append(f"总费用: {format_money(total_amount)}")
     if remaining_balance is not None:
         lines.append(f"结账后余额: {format_money(remaining_balance)}")
     return "\n".join(lines)
@@ -484,7 +494,10 @@ nest_rates = on_alconna(
 @nest_rates.handle()
 async def handle_rates() -> None:
     response = await call_api(nest_rates, billing_client.get_rates())
-    lines = [f"时区: {response.time_zone}"]
+    lines = [
+        f"时区: {response.time_zone}",
+        f"24 小时{format_rate_max_amount(response.daily_max_amount)}",
+    ]
     lines.extend(
         f"{format_rate_time(period.start)}-"
         f"{format_rate_time(period.end)} | 每半小时 "
@@ -498,13 +511,10 @@ async def handle_rates() -> None:
 nest_setrates = on_alconna(
     Alconna(
         "setrates",
-        Args["periods", MultiVar(str)],
+        Args["values", MultiVar(str)],
         meta=CommandMeta(
-            description="替换费率",
-            usage=(
-                "/setrates 0900 1800 5.50 50.00 "
-                "[1800 3300 8.25 -1 ...]"
-            ),
+            description="设置费率和日上限",
+            usage=SET_RATES_USAGE,
         ),
     ),
     aliases={"设置费率"},
@@ -515,16 +525,12 @@ nest_setrates = on_alconna(
 
 
 @nest_setrates.handle()
-async def handle_setrates(
-    event: Event, periods: tuple[str, ...]
-) -> None:
+async def handle_setrates(event: Event, values: tuple[str, ...]) -> None:
     try:
-        rate_periods = parse_rate_periods(periods)
+        rate_periods, daily_max_amount = parse_rate_update(values)
     except ValueError:
         await nest_setrates.finish(
-            "格式: /setrates <开始HHMM> <结束HHMM> "
-            "<每半小时金额(最多两位小数)> "
-            "<封顶金额(最多两位小数)或-1> [...]"
+            f"{SET_RATES_USAGE}\n金额最多两位小数，-1 表示关闭对应上限。"
         )
         raise
     await call_api(
@@ -533,9 +539,10 @@ async def handle_setrates(
             rate_periods,
             event.get_user_id(),
             await platform_timestamp_ms(nest_setrates, event),
+            daily_max_amount=daily_max_amount,
         ),
     )
-    await nest_setrates.finish("费率替换成功")
+    await nest_setrates.finish("费率更新成功")
 
 
 nest_reg = on_alconna(

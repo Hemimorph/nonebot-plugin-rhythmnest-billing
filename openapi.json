@@ -11,7 +11,7 @@
                 "tags": [
                     "admin"
                 ],
-                "summary": "Replace rates",
+                "summary": "Update rate periods or daily cap",
                 "parameters": [
                     {
                         "name": "X-Operator-Id",
@@ -44,7 +44,7 @@
                 },
                 "responses": {
                     "204": {
-                        "description": "Rate configuration replaced"
+                        "description": "Rate configuration updated"
                     },
                     "400": {
                         "description": "Bad Request",
@@ -503,7 +503,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Checkout receipt with per-period charges",
+                        "description": "Checkout receipt with rate-period or daily-cap charges",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1342,7 +1342,8 @@
                 "title": "RatesResponse",
                 "required": [
                     "timeZone",
-                    "periods"
+                    "periods",
+                    "dailyMaxAmount"
                 ],
                 "properties": {
                     "timeZone": {
@@ -1353,6 +1354,10 @@
                         "items": {
                             "$ref": "#/components/schemas/RatePeriodResponse"
                         }
+                    },
+                    "dailyMaxAmount": {
+                        "type": "integer",
+                        "description": "Maximum charge for each consecutive 24-hour window from entry, or -1 for no daily cap. Integer in the smallest currency unit (major-unit amount multiplied by 100); for example, 1.00 is 100."
                     }
                 }
             },
@@ -1460,7 +1465,11 @@
                     },
                     "amount": {
                         "type": "integer",
-                        "description": "Charge for this rate-period occurrence. Integer in the smallest currency unit (major-unit amount multiplied by 100); for example, 1.00 is 100."
+                        "description": "Charge for this rate period or capped 24-hour window. Integer in the smallest currency unit (major-unit amount multiplied by 100); for example, 1.00 is 100."
+                    },
+                    "dailyCapApplied": {
+                        "type": "boolean",
+                        "description": "True when this charge replaces all rate-period charges in a 24-hour window."
                     }
                 }
             },
@@ -1646,15 +1655,23 @@
             "RatesUpdateRequest": {
                 "type": "object",
                 "title": "RatesUpdateRequest",
-                "required": [
-                    "periods"
-                ],
                 "properties": {
                     "periods": {
-                        "type": "array",
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "description": "Replacement rate periods. Omit to keep the current periods.",
                         "items": {
                             "$ref": "#/components/schemas/RatePeriodRequest"
                         }
+                    },
+                    "dailyMaxAmount": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "Maximum charge for each consecutive 24-hour window from entry, or -1 for no daily cap. Integer in the smallest currency unit (major-unit amount multiplied by 100); for example, 1.00 is 100. Omit to keep the current daily cap."
                     },
                     "note": {
                         "type": "string"

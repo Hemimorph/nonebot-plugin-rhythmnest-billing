@@ -186,12 +186,18 @@ class BillingClient:
 
     async def replace_rates(
         self,
-        periods: list[RatePeriodRequest],
+        periods: list[RatePeriodRequest] | None,
         operator_id: str,
         request_timestamp: int,
         note: str | None = None,
+        *,
+        daily_max_amount: int | None = None,
     ) -> None:
-        request = RatesUpdateRequest(periods=periods, note=note)
+        request = RatesUpdateRequest(
+            periods=periods,
+            note=note,
+            daily_max_amount=daily_max_amount,
+        )
         await self._request(
             "PUT",
             "admin/rates",

@@ -35,6 +35,7 @@ class RatePeriodResponse(ApiModel):
 class RatesResponse(ApiModel):
     time_zone: str
     periods: list[RatePeriodResponse]
+    daily_max_amount: int = -1
 
 
 class ApiError(ApiModel):
@@ -67,6 +68,7 @@ class PeriodChargeResponse(ApiModel):
     started_at_ms: UnixTimestampMs
     ended_at_ms: UnixTimestampMs
     amount: int
+    daily_cap_applied: bool = False
 
 
 class CheckoutResponse(ApiModel):
@@ -113,8 +115,9 @@ class RatePeriodRequest(ApiModel):
 
 
 class RatesUpdateRequest(ApiModel):
-    periods: list[RatePeriodRequest]
+    periods: list[RatePeriodRequest] | None = None
     note: str | None = None
+    daily_max_amount: int | None = None
 
 
 class DebtResponse(ApiModel):
